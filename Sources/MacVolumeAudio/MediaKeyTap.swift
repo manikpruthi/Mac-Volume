@@ -17,7 +17,7 @@ public final class MediaKeyTap: @unchecked Sendable {
     public enum Status: Equatable {
         case idle
         case active
-        /// Created but not enabled: the app is not trusted for Accessibility.
+        /// Unavailable or no longer authorized. No event source remains installed.
         case disabled
     }
 
@@ -27,6 +27,8 @@ public final class MediaKeyTap: @unchecked Sendable {
     /// Called for every media key event (down and up). Used by the key diagnostic.
     public var observer: (@MainActor (_ keyCode: Int, _ isDown: Bool, _ isRepeat: Bool, _ data1: Int) -> Void)?
 
+    public var onAccessLost: (@MainActor () -> Void)?
+    private let access = TapAccessMonitor()
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var lastKeyDown: [Int: TimeInterval] = [:]
@@ -55,6 +57,10 @@ public final class MediaKeyTap: @unchecked Sendable {
     @discardableResult
     public func start(listenOnly: Bool = false, location: Location = .hid) -> Bool {
         stop()
+        guard listenOnly || Self.isTrusted else {
+            status = .disabled
+            return false
+        }
         guard let port = CGEvent.tapCreate(tap: location == .hid ? .cghidEventTap : .cgSessionEventTap,
                                            place: .headInsertEventTap,
                                            options: listenOnly ? .listenOnly : .defaultTap,
@@ -65,15 +71,39 @@ public final class MediaKeyTap: @unchecked Sendable {
             return false
         }
         tap = port
-        let created = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
+        guard let created = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0) else {
+            disable()
+            return false
+        }
         source = created
         CFRunLoopAddSource(CFRunLoopGetMain(), created, .commonModes)
-        CGEvent.tapEnable(tap: port, enable: true)
-        status = CGEvent.tapIsEnabled(tap: port) ? .active : .disabled
-        return status == .active
+        if !listenOnly {
+            access.start { [weak self] in
+                self?.disable()
+                MainActor.assumeIsolated { self?.onAccessLost?() }
+            }
+        }
+        return enableIfAllowed()
+    }
+
+    private func enableIfAllowed() -> Bool {
+        guard access.check(), let tap else { return false }
+        CGEvent.tapEnable(tap: tap, enable: true)
+        guard CGEvent.tapIsEnabled(tap: tap) else {
+            disable()
+            return false
+        }
+        status = .active
+        return true
+    }
+
+    private func disable() {
+        stop()
+        status = .disabled
     }
 
     public func stop() {
+        access.stop()
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         if let tap {
             CGEvent.tapEnable(tap: tap, enable: false)
@@ -87,11 +117,10 @@ public final class MediaKeyTap: @unchecked Sendable {
 
     fileprivate func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            status = .active
+            _ = enableIfAllowed()
             return Unmanaged.passUnretained(event)
         }
-        guard type.rawValue == 14, let nsEvent = NSEvent(cgEvent: event), nsEvent.subtype.rawValue == 8 else {
+        guard status == .active, access.check(), type.rawValue == 14, let nsEvent = NSEvent(cgEvent: event), nsEvent.subtype.rawValue == 8 else {
             return Unmanaged.passUnretained(event)
         }
         let data1 = nsEvent.data1
@@ -117,4 +146,43 @@ private let mediaKeyCallback: CGEventTapCallBack = { _, type, event, refcon in
     guard let refcon else { return Unmanaged.passUnretained(event) }
     let tap = Unmanaged<MediaKeyTap>.fromOpaque(refcon).takeUnretainedValue()
     return tap.handle(type: type, event: event)
+}
+
+/// Main-run-loop confined, like the tap. A revoked tap may receive no more events.
+final class TapAccessMonitor: @unchecked Sendable {
+    private var timer: Timer?
+    private var revoked: (() -> Void)?
+    private let trusted: () -> Bool
+
+    init(trusted: @escaping () -> Bool = { MediaKeyTap.isTrusted }) {
+        self.trusted = trusted
+    }
+
+    func start(onLoss: @escaping () -> Void) {
+        stop()
+        revoked = onLoss
+        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+            _ = self?.check()
+        }
+        self.timer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    func check() -> Bool {
+        guard let revoked else { return true } // listen-only diagnostic or stopped
+        guard trusted() else {
+            stop()
+            revoked()
+            return false
+        }
+        return true
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        revoked = nil
+    }
+
+    deinit { stop() }
 }

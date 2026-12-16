@@ -81,11 +81,21 @@ public final class VolumeController {
         outputMonitor.onDeviceFormatChanged = { [weak self] in self?.handleFormatChange() }
         processMonitor.onChange = { [weak self] processes in self?.handleProcessChange(processes) }
 
+        keyTap.onAccessLost = { [weak self] in
+            guard let self else { return }
+            self.didPromptForAccessibility = true
+            self.keyTapNeedsPermission = true
+            Diagnostics.log("Accessibility revoked; media key tap removed")
+            self.notifyChange()
+        }
         keyTap.handler = { [weak self] key, isDuplicate, _ in
             guard let self else { return .passThrough }
             let decision = KeyRouting.decide(key: key, context: KeyRouteContext(mode: self.session?.mode ?? .native))
             if decision == .consume, !isDuplicate {
-                DispatchQueue.main.async { self.applyKey(key) }
+                DispatchQueue.main.async {
+                    guard self.keyTap.status == .active, MediaKeyTap.isTrusted else { return }
+                    self.applyKey(key)
+                }
             }
             return decision
         }

@@ -24,7 +24,7 @@ jobs:
       - name: Build release and verify installers
         id: package
         run: |
-          plutil -replace CFBundleVersion -string "3.$GITHUB_RUN_NUMBER" Resources/Info.plist
+          plutil -replace CFBundleVersion -string "$(plutil -extract CFBundleVersion raw Resources/Info.plist).$GITHUB_RUN_NUMBER" Resources/Info.plist
           ./package.sh
           app="$HOME/Library/Caches/MacVolumeBuild/mac-volume.app"
           archs=$(lipo -archs "$app/Contents/MacOS/mac-volume")
@@ -91,12 +91,15 @@ jobs:
           printf '%s' "$ARCHIVE" | base64 -D > "$scratch/cert.p12"
           unset ARCHIVE
           security create-keychain -p "$key" "$kc"
+          security list-keychains -d user -s "$kc"
           security unlock-keychain -p "$key" "$kc"
           security import "$scratch/cert.p12" -k "$kc" -P "$PASSWORD" -T /usr/bin/codesign >/dev/null
           unset PASSWORD
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$key" "$kc" >/dev/null
           unset key
           sha=B5A7080245F1506326A1C2E6323612DA91B01575
+          security find-identity -p codesigning "$kc" | grep -F "$sha"
+          security find-certificate -p "$kc" | openssl x509 -outform DER | shasum -a 256 | grep '^5f1e7b06c8837493ee66437c5dcba0b5daa6290f027fa93e85825b75fdd72f95 '
           app=stage/mac-volume.app
           req="identifier \"com.macvolume.app\" and certificate leaf = H\"$sha\""
           sign=(codesign --force --timestamp=none --keychain "$kc" --sign "$sha")

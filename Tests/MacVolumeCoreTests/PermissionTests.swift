@@ -1,5 +1,5 @@
 import Testing
-import MacVolumeAudio
+@testable import MacVolumeAudio
 import MacVolumeCore
 @testable import MacVolumeControl
 
@@ -53,5 +53,40 @@ struct PermissionTests {
         #expect(!controller.audioPermissionMissing)
         #expect(controller.audioFailure == nil)
         controller.stop()
+    }
+}
+
+@Suite("Media key Accessibility")
+@MainActor
+struct TapAccessTests {
+    @Test("Revocation prevents re-enable and tears down only once")
+    func revoked() {
+        var trusted = true
+        var losses = 0
+        let monitor = TapAccessMonitor(trusted: { trusted })
+        monitor.start { losses += 1 }
+        #expect(monitor.check())
+        trusted = false
+        #expect(!monitor.check())
+        #expect(losses == 1)
+        monitor.stop()
+        trusted = true
+        monitor.start { losses += 1 }
+        #expect(monitor.check())
+        monitor.stop()
+        trusted = false
+        _ = monitor.check()
+        #expect(losses == 1)
+    }
+
+    @Test("Idle revocation requires no key events or real Accessibility changes")
+    func idleRevocation() async throws {
+        var losses = 0
+        let monitor = TapAccessMonitor(trusted: { false })
+        monitor.start { losses += 1 }
+        for _ in 0..<40 where losses == 0 {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(losses == 1)
     }
 }

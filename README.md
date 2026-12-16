@@ -47,7 +47,7 @@ In System Settings → Privacy & Security, allow mac-volume under **Accessibilit
   <img src="docs/screenshots/permission-light.png" width="356" alt="Fixed output awaiting system audio access with a button to open the recording settings">
 </picture>
 
-On a fixed-volume output, the mixer checks access even at 100%. If capture is unavailable, one Settings button replaces the software controls. Reopen the mixer after granting access to refresh permissions. The app also checks when changing outputs and before software adjustments. There are no repeating permission timers. A denied adjustment leaves saved levels alone and cannot trigger a successful volume indicator.
+On a fixed-volume output, the mixer checks access even at 100%. If capture is unavailable, one Settings button replaces the software controls. Reopen the mixer after granting access to refresh permissions. The app also checks when changing outputs and before software adjustments. System audio access is checked on demand. Starting in 0.2.2, an active volume-key tap checks Accessibility before handling or re-enabling events and every 250 ms while idle. Losing access removes the tap and stops the timer. Reopen the mixer after restoring access. If input becomes unresponsive, use Spotlight to open Terminal and run `pkill -x mac-volume`. A denied adjustment leaves saved levels alone and cannot trigger a successful volume indicator.
 
 The engine processes audio in memory. It does not save or transmit the samples. Without capture access, the app leaves system playback untouched and cannot apply software volume. Native device volume remains available.
 

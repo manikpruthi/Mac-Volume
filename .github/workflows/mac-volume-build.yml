@@ -73,7 +73,8 @@ jobs:
           test "$(ls -A stage)" = mac-volume.app
           test "$(ls -A "$app/Contents/MacOS")" = mac-volume
           test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.macvolume.app
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/mac-volume"
+          archs=$(lipo -archs "$app/Contents/MacOS/mac-volume")
+          [[ "$archs" == "arm64 x86_64" || "$archs" == "x86_64 arm64" ]]
           codesign --verify --strict --all-architectures "$app"
           codesign -dv "$app" 2>&1 | grep -qx 'Signature=adhoc'
       - name: Sign only the verified app and its disk image
@@ -99,7 +100,7 @@ jobs:
           app=stage/mac-volume.app
           req="identifier \"com.macvolume.app\" and certificate leaf = H\"$sha\""
           sign=(codesign --force --timestamp=none --keychain "$kc" --sign "$sha")
-          "${sign[@]}" --preserve-metadata=entitlements,flags -r "=designated => $req" "$app"
+          "${sign[@]}" --preserve-metadata=entitlements -r "=designated => $req" "$app"
           codesign --verify --strict --all-architectures -R "=$req" "$app"
           codesign -dr - "$app"
           mkdir release

@@ -85,7 +85,7 @@ To sample a running copy, use `swift run macvolume-diag measure "$(pgrep -x mac-
 
 ## Tests and builds
 
-Run **Actions → Mac Volume universal build → Run workflow** for future changes. Pushes and pull requests do not trigger it. The macOS runner executes `swift test`, packages both architectures, verifies the signature and installers, and retains artifacts for seven days. Tests include synthetic audio buffers and require no recording grants. The Intel slice is cross-compiled.
+Run **Actions → Mac Volume universal build → Run workflow** for future changes. Pushes and pull requests do not trigger it. The macOS runner executes `swift test`, packages both architectures, checks both executable slices before signing and verifies the signed installers, and retains artifacts for seven days. Tests include synthetic audio buffers and require no recording grants. The Intel slice is cross-compiled.
 
 Hardware checks are separate. Build tone sources with `Scripts/make-test-apps.sh` before using `swift run macvolume-diag app-test` on a test device. This plays tones. The optional `--switch` flag changes the default output during testing. The `engine-test` command needs a loopback device. Logs are in `~/Library/Logs/mac-volume/`.
 

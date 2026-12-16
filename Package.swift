@@ -17,6 +17,6 @@ let package = Package(
         .executableTarget(name: "MacVolume", dependencies: ["MacVolumeCore", "MacVolumeAudio", "MacVolumeControl"]),
         .executableTarget(name: "MacVolumeDiag", dependencies: ["MacVolumeCore", "MacVolumeAudio", "MacVolumeControl"]),
         .executableTarget(name: "TonePlayer"),
-        .testTarget(name: "MacVolumeCoreTests", dependencies: ["MacVolumeCore", "MacVolumeAudio"]),
+        .testTarget(name: "MacVolumeCoreTests", dependencies: ["MacVolumeCore", "MacVolumeAudio", "MacVolumeControl"]),
     ]
 )

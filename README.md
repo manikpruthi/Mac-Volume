@@ -14,7 +14,7 @@ The screenshot uses sample levels and app names. See the [WebKit limitation](#li
 - Use the volume keys or a keyboard knob with displays that have no writable volume control.
 - Switch output devices from the heading. Native devices keep their macOS volume controls.
 - Set a separate level or mute for each active app. Settings follow app identity across restarts.
-- Read the master level in 16 key steps. Fine adjustments are continuous.
+- Drag the round master thumb for continuous adjustment. The thumb shows the saved position even while muted. Volume keys use 16 steps.
 - Scroll through active apps while keeping the master controls in place.
 - Enable Launch at Login from the options menu. No Dock icon, helper daemon or virtual audio driver.
 
@@ -42,6 +42,13 @@ Quit any previous instance before replacing it. Open the installed app from Appl
 
 In System Settings → Privacy & Security, allow mac-volume under **Accessibility** for volume keys on fixed-volume outputs. Allow **Screen & System Audio Recording** for software attenuation and per-app mixing. Use the mixer buttons to open the relevant settings. macOS may ask again after a rebuild or require a relaunch.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/permission-dark.png">
+  <img src="docs/screenshots/permission-light.png" width="356" alt="Fixed output awaiting system audio access with a button to open the recording settings">
+</picture>
+
+On a fixed-volume output, the mixer checks access even at 100%. If capture is unavailable, one Settings button replaces the software controls. Reopen the mixer after granting access to refresh permissions. The app also checks when changing outputs and before software adjustments. There are no repeating permission timers. A denied adjustment leaves saved levels alone and cannot trigger a successful volume indicator.
+
 The engine processes audio in memory. It does not save or transmit the samples. Without capture access, the app leaves system playback untouched and cannot apply software volume. Native device volume remains available.
 
 ## Usage
@@ -68,9 +75,11 @@ The mixer is built on demand and released when dismissed. It queries the device 
 
 ## Performance
 
-On one Apple Silicon Mac with a fixed-volume display, physical footprint went from 14.63 to 10.78 MiB at idle, 67.84 to 14.28 MiB with the mixer open, and 32.05 to 13.78 MiB after closing it. The first synchronous open call took 89 ms before and 60 ms after. This measures the call returning, not the time to a displayed frame.
+In the initial 0.2.0 redesign on one Apple Silicon Mac with a fixed-volume display, physical footprint went from 14.63 to 10.78 MiB at idle, 67.84 to 14.28 MiB with the mixer open, and 32.05 to 13.78 MiB after closing it. The first synchronous open call took 89 ms before and 60 ms after. This measures the call returning, not the time to a displayed frame.
 
 These are local observations from instrumented release builds, one original run and the median of three redesigned runs. The app ran through LaunchServices with permission prompts disabled, no active audio graph and no additional app processes. Samples used `ri_phys_footprint` at two seconds after startup, one second after opening and three seconds after closing. Each run included 300 unchanged UI refreshes before closing. Active audio and permission prompts can change these values.
+
+The 0.2.1 follow-up measured 11.09 MiB idle, 14.19 MiB open and 13.77 MiB after closing using the same three-run method with capture access off. The open panel now displays the permission action in this state. These figures do not measure active mixing.
 
 To sample a running copy, use `swift run macvolume-diag measure "$(pgrep -x mac-volume)" --seconds 15` with one instance running.
 

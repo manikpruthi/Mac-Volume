@@ -61,7 +61,7 @@ private final class Strip: NSView {
         slider.minValue = 0
         slider.maxValue = 1
         slider.isContinuous = true
-        slider.setAccessibilityLabel("\(name) volume")
+        slider.cell?.setAccessibilityLabel("\(name) volume")
         slider.target = self
         slider.action = #selector(adjust)
         addSubview(slider)
@@ -75,8 +75,15 @@ private final class Strip: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    func setAvailable(_ available: Bool) {
+        slider.isHidden = !available
+        slider.isEnabled = available
+        mute.isHidden = !available
+        value.isHidden = !available
+    }
+
     func update(_ volume: AppVolume) {
-        guard last != volume else { return }
+        guard last != volume || slider.floatValue != volume.gain else { return }
         let symbol = speaker(volume.gain, muted: volume.muted)
         if last.map({ speaker($0.gain, muted: $0.muted) }) != symbol {
             mute.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
@@ -119,7 +126,13 @@ final class PopoverContentController: NSViewController {
     private var strips: [String: Strip] = [:]
     private var previousRows: [AppRow]?
     private var deviceID: String?
-    private var previousWarnings: [String] = []
+    private struct Notices: Equatable {
+        let needsKeys: Bool
+        let needsCapture: Bool
+        let failure: String?
+        let software: Bool
+    }
+    private var previousWarnings: Notices?
 
     init(controller: VolumeController) {
         self.controller = controller
@@ -159,7 +172,7 @@ final class PopoverContentController: NSViewController {
         output.toolTip = "Switch output device"
         add(output, 19, 13, 275, 26)
         mode.textColor = .secondaryLabelColor
-        add(mode, 19, 39, 280, 16)
+        add(mode, 19, 39, 285, 16)
         let more = NSButton(image: NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: "Options")!.withSymbolConfiguration(.init(pointSize: 16, weight: .regular))!,
                             target: self, action: #selector(options))
         more.isBordered = false
@@ -196,20 +209,30 @@ final class PopoverContentController: NSViewController {
     func refresh() {
         guard isViewLoaded else { return }
         let device = controller.currentDevice
-        if deviceID != device?.uid || output.title.isEmpty || mode.stringValue.isEmpty {
+        let changedDevice = deviceID != device?.uid || output.title.isEmpty || mode.stringValue.isEmpty
+        if changedDevice {
             deviceID = device?.uid
             output.title = (device?.name ?? "No output device") + "  "
             output.setFrameSize(NSSize(width: min(275, output.intrinsicContentSize.width + 4), height: 26))
-            let valid = device?.id != nil && device?.id != 0
-            let software = controller.outputMode == .software
-            mode.stringValue = valid ? (software ? "Software volume" : "Device volume") : "Choose an output"
-            master.slider.isEnabled = valid
-            master.mute.isEnabled = valid && (software || device?.capabilities.muteSettable == true)
+        }
+        let activeApps = controller.apps
+        let valid = device?.id != nil && device?.id != 0
+        let software = valid && controller.outputMode == .software
+        let needsCapture = controller.audioPermissionMissing && (software || !activeApps.isEmpty)
+        let failure = controller.audioPermissionMissing ? nil : controller.audioFailure
+        let apps = needsCapture || failure != nil ? [] : activeApps
+        let warnings = Notices(needsKeys: controller.keyTapNeedsPermission && !needsCapture,
+                               needsCapture: needsCapture, failure: failure, software: software)
+        let blocked = software && (needsCapture || failure != nil)
+        if changedDevice || warnings != previousWarnings {
+            master.setAvailable(valid && !blocked)
+            master.mute.isEnabled = valid && !blocked && (software || device?.capabilities.muteSettable == true)
+            if !valid { mode.stringValue = "Choose an output" }
+            else if blocked { mode.stringValue = needsCapture ? "Volume unavailable until you allow system audio" : "Volume unavailable" }
+            else { mode.stringValue = software ? "Software volume" : "Device volume" }
         }
         let level = controller.masterVolume
         master.update(AppVolume(gain: level.gain, muted: level.muted))
-        let apps = controller.apps
-        let warnings = [controller.keyTapNeedsPermission ? "keys" : "", controller.audioFailure ?? ""]
         guard apps != previousRows || warnings != previousWarnings else { return }
         let layoutChanged = previousRows?.map(\.key) != apps.map(\.key) || warnings != previousWarnings
         previousWarnings = warnings
@@ -236,24 +259,30 @@ final class PopoverContentController: NSViewController {
             strip.removeFromSuperview()
             strips.removeValue(forKey: key)
         }
-        var y: CGFloat = 108
-        access.isHidden = !controller.keyTapNeedsPermission
-        audio.isHidden = controller.audioFailure == nil
-        audio.title = controller.audioPermissionMissing ? "Allow system audio in Privacy Settings…" : "Audio unavailable · Try again"
+        var y: CGFloat = blocked ? 62 : 108
+        access.isHidden = !warnings.needsKeys
+        audio.isHidden = !needsCapture && failure == nil
+        audio.title = needsCapture
+            ? (software ? "Open Screen & System Audio Recording…" : "Allow system audio for app volume…")
+            : "Audio unavailable · Try again"
         audio.toolTip = controller.audioFailure
-        for button in [access, audio] where !button.isHidden {
+        for button in [audio, access] where !button.isHidden {
             button.frame = NSRect(x: 18, y: y, width: 320, height: 28)
             y += 34
         }
+        // Without capture there are no interactive app rows. Keep one clear next step.
+        let hideMixer = needsCapture || failure != nil
+        divider.isHidden = hideMixer
+        heading.isHidden = hideMixer
         divider.frame = NSRect(x: 20, y: y, width: 316, height: 1)
         heading.frame = NSRect(x: 20, y: y + 13, width: 316, height: 18)
         empty.frame = NSRect(x: 20, y: y + 37, width: 316, height: 18)
-        empty.isHidden = !apps.isEmpty
-        scroll.isHidden = apps.isEmpty
+        empty.isHidden = hideMixer || !apps.isEmpty
+        scroll.isHidden = hideMixer || apps.isEmpty
         let height = CGFloat(apps.count) * 54
         scroll.frame = NSRect(x: 20, y: y + 36, width: 332, height: min(height, 324))
         list.frame = NSRect(x: 0, y: 0, width: 316, height: height)
-        let size = NSSize(width: 356, height: y + (apps.isEmpty ? 74 : 48 + min(height, 324)))
+        let size = NSSize(width: 356, height: y + (hideMixer ? 12 : apps.isEmpty ? 74 : 48 + min(height, 324)))
         view.setFrameSize(size)
         preferredContentSize = size
         resize?(size)
@@ -292,7 +321,10 @@ final class PopoverContentController: NSViewController {
     }
 
     @objc private func audioAction() {
-        if controller.audioPermissionMissing { openPrivacy("ScreenCapture") }
+        if controller.audioPermissionMissing {
+            controller.requestAudioPermission()
+            openPrivacy("ScreenCapture")
+        }
         else { controller.retryAudio() }
     }
 

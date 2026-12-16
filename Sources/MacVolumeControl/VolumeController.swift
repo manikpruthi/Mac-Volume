@@ -48,14 +48,11 @@ public final class VolumeController {
     private var didRequestAudioPermission = false
     private var teardownTimer: Timer?
     private var captureTimer: Timer?
-    private var permissionTimer: Timer?
-    private var audioPermissionTimer: Timer?
 
     /// How long a graph with nothing to do is kept alive, so a quick reversal around
     /// 100% does not rebuild the audio graph twice.
     public var idleTeardownDelay: TimeInterval = 8
-    /// The app asks macOS for Accessibility and for audio access the first time it
-    /// needs them. The automated test drives the controller without those prompts.
+    /// Diagnostics run without prompting for either permission.
     public var promptsForPermissions = true
 
     /// UI hooks, always called on the main thread.
@@ -65,6 +62,8 @@ public final class VolumeController {
     /// Fired when a volume key arrived but could not be applied, so the indicator can
     /// say why instead of showing a level that did not change.
     public var onVolumeMessage: (@MainActor (String) -> Void)?
+
+    var captureAllowed: () -> Bool = { CapturePermission.isGranted }
 
     public init(store: VolumeStore = DefaultsVolumeStore()) {
         self.store = store
@@ -99,12 +98,8 @@ public final class VolumeController {
     public func stop() {
         teardownTimer?.invalidate()
         captureTimer?.invalidate()
-        permissionTimer?.invalidate()
-        audioPermissionTimer?.invalidate()
         teardownTimer = nil
         captureTimer = nil
-        permissionTimer = nil
-        audioPermissionTimer = nil
         engine.stop()
         keyTap.stop()
         outputMonitor.stop()
@@ -156,7 +151,7 @@ public final class VolumeController {
     public var keyTapStatus: MediaKeyTap.Status { keyTap.status }
 
     public var statusDescription: String {
-        if let audioFailure { return audioFailure }
+        if let audioFailure, !(audioPermissionMissing && session?.mode == .native && apps.isEmpty) { return audioFailure }
         guard let session else { return "No output device" }
         if keyTapNeedsPermission { return "Volume knob needs Accessibility permission" }
         switch session.mode {
@@ -181,15 +176,11 @@ public final class VolumeController {
             notifyChange()
             return
         }
+        guard canAdjustSoftware() else { return }
         guard session.master.gain != clamped || (clamped > 0 && session.master.muted) else { return }
         session.master.gain = clamped
         if clamped > 0 { session.master.muted = false }
-        self.session = session
-        persistOutputVolume()
-        engine.setMasterGain(session.engineMasterGain)
-        onSoftwareVolumeEvent?(session.master)
-        reevaluate()
-        notifyChange()
+        applyMaster(session)
     }
 
     public func setMasterMuted(_ muted: Bool) {
@@ -199,22 +190,25 @@ public final class VolumeController {
             notifyChange()
             return
         }
+        guard canAdjustSoftware() else { return }
         session.master.muted = muted
-        self.session = session
-        persistOutputVolume()
-        engine.setMasterGain(session.engineMasterGain)
-        onSoftwareVolumeEvent?(session.master)
-        reevaluate()
-        notifyChange()
+        applyMaster(session)
     }
 
     public func setAppVolume(key: String, gain: Float, muted: Bool) {
+        guard canAdjustSoftware() else { return }
         let volume = AppVolume(gain: gain, muted: muted)
         guard appVolumes[key] != volume else { return }
+        let old = appVolumes[key]
         cachedRows = nil
         appVolumes[key] = volume
-        store.setAppVolume(volume, forKey: key)
-        reevaluate()
+        reevaluate(captureChecked: true)
+        if audioFailure == nil {
+            store.setAppVolume(volume, forKey: key)
+        } else {
+            appVolumes[key] = old
+            cachedRows = nil
+        }
         notifyChange()
     }
 
@@ -235,6 +229,7 @@ public final class VolumeController {
     public func retryAudio() {
         audioFailure = nil
         audioPermissionMissing = false
+        checkPermissions()
         captureSuspicions = 0
         captureCheckFinished = false
         reevaluate(forceRebuild: true)
@@ -248,17 +243,17 @@ public final class VolumeController {
 
     // MARK: - event handling
 
-    private func handleOutputChange(_ info: OutputDeviceInfo) {
+    func handleOutputChange(_ info: OutputDeviceInfo) {
         let deviceChanged = session?.device.uid != info.uid
         deviceInfo = info
         session = OutputSwitching.session(for: info.descriptor, store: store)
         Diagnostics.log("output \(info.name) mode=\(session?.mode.rawValue ?? "none") master=\(session?.master.gain ?? 1)")
-        installKeyTapIfNeeded()
         if deviceChanged {
             teardownTimer?.invalidate()
             teardownTimer = nil
             engine.stop()
         }
+        checkPermissions()
         reevaluate()
         notifyChange()
     }
@@ -266,9 +261,9 @@ public final class VolumeController {
     private func handleFormatChange() {
         if let id = outputMonitor.currentDevice, let info = OutputMonitor.info(for: id) {
             deviceInfo = info
-            if session?.device.uid != info.uid {
+            if session?.device != info.descriptor {
                 session = OutputSwitching.session(for: info.descriptor, store: store)
-                installKeyTapIfNeeded()
+                checkPermissions()
             }
         }
         reevaluate(forceRebuild: true)
@@ -282,26 +277,36 @@ public final class VolumeController {
         notifyChange()
     }
 
-    private func applyKey(_ key: MediaKey) {
+    func applyKey(_ key: MediaKey) {
         guard var session, session.mode == .software else { return }
-        guard CapturePermission.isGranted else {
-            setAudioPermissionMissing()
-            onVolumeMessage?(keyRefusalMessage)
-            return
-        }
-        guard audioFailure == nil else {
-            Diagnostics.log("key \(key) not applied: \(audioFailure ?? "")")
-            onVolumeMessage?(keyRefusalMessage)
-            return
-        }
+        guard canAdjustSoftware() else { return }
         session.master = VolumeKeyApplier.apply(key, to: session.master)
-        self.session = session
-        persistOutputVolume()
-        engine.setMasterGain(session.engineMasterGain)
-        onSoftwareVolumeEvent?(session.master)
-        reevaluate()
+        applyMaster(session)
+        if audioFailure == nil { Diagnostics.log("key \(key) -> gain \(session.master.gain) muted=\(session.master.muted)") }
+    }
+
+    private func applyMaster(_ next: OutputSession) {
+        let previous = session
+        session = next
+        reevaluate(captureChecked: true)
+        if audioFailure == nil {
+            persistOutputVolume()
+            onSoftwareVolumeEvent?(next.master)
+        } else {
+            session = previous
+            onVolumeMessage?(keyRefusalMessage)
+        }
         notifyChange()
-        Diagnostics.log("key \(key) -> gain \(session.master.gain) muted=\(session.master.muted)")
+    }
+
+    private func canAdjustSoftware() -> Bool {
+        if !captureAllowed() { setAudioPermissionMissing() }
+        else if audioPermissionMissing { refreshPermissions() }
+        guard audioFailure == nil else {
+            onVolumeMessage?(keyRefusalMessage)
+            return false
+        }
+        return true
     }
 
     private var keyRefusalMessage: String {
@@ -315,29 +320,36 @@ public final class VolumeController {
         audioPermissionMissing = true
         audioFailure = "mac-volume needs access to system audio. In System Settings › Privacy & Security › Screen & System Audio Recording, turn mac-volume on."
         Diagnostics.log("capture permission missing; no graph is built")
-        if !didRequestAudioPermission, promptsForPermissions {
-            didRequestAudioPermission = true
-            CapturePermission.request()
-        }
-        scheduleAudioPermissionRetry()
+        engine.stop()
         notifyChange()
     }
 
-    private func scheduleAudioPermissionRetry() {
-        audioPermissionTimer?.invalidate()
-        audioPermissionTimer = nil
-        guard promptsForPermissions else { return }
-        audioPermissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, CapturePermission.isGranted else { return }
-                self.audioPermissionTimer?.invalidate()
-                self.audioPermissionTimer = nil
-                self.audioPermissionMissing = false
-                self.audioFailure = nil
-                Diagnostics.log("capture permission granted")
-                self.reevaluate(forceRebuild: true)
-                self.notifyChange()
+    public func requestAudioPermission() {
+        guard !didRequestAudioPermission, promptsForPermissions else { return }
+        didRequestAudioPermission = true
+        CapturePermission.request()
+    }
+
+    // Recheck on output changes and when the panel opens, including at unity
+    // where no graph is needed. Never poll the privacy database.
+    private func checkPermissions() {
+        if captureAllowed() {
+            if audioPermissionMissing {
+                audioPermissionMissing = false
+                audioFailure = nil
             }
+        } else {
+            setAudioPermissionMissing()
+        }
+        installKeyTapIfNeeded()
+    }
+
+    public func refreshPermissions() {
+        let wasMissing = audioPermissionMissing
+        checkPermissions()
+        if wasMissing && !audioPermissionMissing {
+            reevaluate()
+            notifyChange()
         }
     }
 
@@ -357,7 +369,7 @@ public final class VolumeController {
         return specs.sorted { $0.key < $1.key }
     }
 
-    private func reevaluate(forceRebuild: Bool = false) {
+    private func reevaluate(forceRebuild: Bool = false, captureChecked: Bool = false) {
         guard let session, let info = deviceInfo, info.id != kAudioObjectUnknown else {
             engine.stop()
             return
@@ -376,7 +388,7 @@ public final class VolumeController {
         teardownTimer?.invalidate()
         teardownTimer = nil
 
-        guard CapturePermission.isGranted else {
+        guard captureChecked || captureAllowed() else {
             if engine.isRunning { engine.stop() }
             setAudioPermissionMissing()
             return
@@ -385,6 +397,7 @@ public final class VolumeController {
         if audioPermissionMissing {
             audioPermissionMissing = false
             audioFailure = nil
+            installKeyTapIfNeeded()
             needsRebuild = true
         }
 
@@ -479,6 +492,7 @@ public final class VolumeController {
 
     private func installKeyTapIfNeeded() {
         let needed = session?.mode == .software && deviceInfo?.id != kAudioObjectUnknown
+            && (!audioPermissionMissing || (promptsForPermissions && MediaKeyTap.isTrusted))
         if needed {
             if keyTap.status != .active { _ = keyTap.start() }
             if keyTap.status == .disabled, !didPromptForAccessibility, promptsForPermissions {
@@ -491,16 +505,6 @@ public final class VolumeController {
         let wasMissing = keyTapNeedsPermission
         keyTapNeedsPermission = keyTap.status == .disabled
         if wasMissing != keyTapNeedsPermission { notifyChange() }
-
-        // A grant made in System Settings only reaches a tap created after it, so keep
-        // trying while the permission is missing. The timer stops the moment it lands.
-        permissionTimer?.invalidate()
-        permissionTimer = nil
-        if keyTapNeedsPermission, promptsForPermissions {
-            permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.installKeyTapIfNeeded() }
-            }
-        }
     }
 
     private func persistOutputVolume() {

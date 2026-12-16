@@ -47,10 +47,12 @@ final class StatusItemController: NSObject, NSWindowDelegate {
     private func updateIcon() {
         guard let button = statusItem?.button else { return }
         let volume = controller.masterVolume
-        let symbol = speaker(volume.gain, muted: volume.muted)
+        let blocked = controller.outputMode == .software && controller.audioFailure != nil
+        let symbol = blocked ? "speaker.badge.exclamationmark.fill" : speaker(volume.gain, muted: volume.muted)
         guard symbol != lastSymbol else { return }
         lastSymbol = symbol
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "mac-volume")
+            ?? NSImage(systemSymbolName: "speaker.fill", accessibilityDescription: "mac-volume")
         image?.isTemplate = true
         button.image = image
     }
@@ -62,6 +64,7 @@ final class StatusItemController: NSObject, NSWindowDelegate {
             return
         }
         guard let host = button.window, let screen = host.screen else { return }
+        controller.refreshPermissions()
         let content = PopoverContentController(controller: controller)
         let panel = MixerPanel(contentRect: content.view.frame, styleMask: [.borderless, .nonactivatingPanel],
                                backing: .buffered, defer: false)

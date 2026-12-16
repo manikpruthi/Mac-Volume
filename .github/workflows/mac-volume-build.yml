@@ -9,6 +9,9 @@ jobs:
     name: Test, build and package for Apple Silicon and Intel
     runs-on: macos-26
     timeout-minutes: 30
+    outputs:
+      digest: ${{ steps.package.outputs.digest }}
+      name: ${{ steps.package.outputs.name }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -21,6 +24,7 @@ jobs:
       - name: Build release and verify installers
         id: package
         run: |
+          plutil -replace CFBundleVersion -string "3.$GITHUB_RUN_NUMBER" Resources/Info.plist
           ./package.sh
           app="$HOME/Library/Caches/MacVolumeBuild/mac-volume.app"
           archs=$(lipo -archs "$app/Contents/MacOS/mac-volume")
@@ -32,10 +36,88 @@ jobs:
           unzip -tq "mac-volume-$version.zip"
           shasum -a 256 *.dmg *.zip > SHA256SUMS.txt
           echo "name=MacVolume-$version-universal" >> "$GITHUB_OUTPUT"
-      - name: Upload installers and checksums
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+          cp "mac-volume-$version.zip" "$RUNNER_TEMP/app.zip"
+          echo "digest=$(shasum -a 256 "$RUNNER_TEMP/app.zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ${{ steps.package.outputs.name }}
+          name: unsigned
+          path: ${{ runner.temp }}/app.zip
+          retention-days: 1
+          if-no-files-found: error
+
+  sign:
+    needs: macos
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'manikpruthi/mac-volume' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.repository.default_branch == 'main' &&
+      github.actor == 'manikpruthi' && github.triggering_actor == 'manikpruthi'
+    environment: local-signing
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: unsigned
+          path: incoming
+      - name: Check build digest, bundle and architecture
+        env:
+          EXPECTED: ${{ needs.macos.outputs.digest }}
+        run: |
+          set -euo pipefail
+          test "$(shasum -a 256 incoming/app.zip | cut -d' ' -f1)" = "$EXPECTED"
+          ditto -xk incoming/app.zip stage
+          app=stage/mac-volume.app
+          test -z "$(find stage -type l -print -quit)"
+          test "$(ls -A stage)" = mac-volume.app
+          test "$(ls -A "$app/Contents/MacOS")" = mac-volume
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.macvolume.app
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/mac-volume"
+          codesign --verify --strict --all-architectures "$app"
+          codesign -dv "$app" 2>&1 | grep -qx 'Signature=adhoc'
+      - name: Sign only the verified app and its disk image
+        env:
+          ARCHIVE: ${{ secrets.MAC_SIGN_P12 }}
+          PASSWORD: ${{ secrets.MAC_SIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          scratch=$(mktemp -d)
+          kc="$scratch/sign.keychain-db"
+          trap 'security delete-keychain "$kc" || true; rm -rf "$scratch"' EXIT
+          key=$(openssl rand -hex 32)
+          printf '%s' "$ARCHIVE" | base64 -D > "$scratch/cert.p12"
+          unset ARCHIVE
+          security create-keychain -p "$key" "$kc"
+          security unlock-keychain -p "$key" "$kc"
+          security import "$scratch/cert.p12" -k "$kc" -P "$PASSWORD" -T /usr/bin/codesign >/dev/null
+          unset PASSWORD
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$key" "$kc" >/dev/null
+          unset key
+          sha=B5A7080245F1506326A1C2E6323612DA91B01575
+          app=stage/mac-volume.app
+          req="identifier \"com.macvolume.app\" and certificate leaf = H\"$sha\""
+          sign=(codesign --force --timestamp=none --keychain "$kc" --sign "$sha")
+          "${sign[@]}" --preserve-metadata=entitlements,flags -r "=designated => $req" "$app"
+          codesign --verify --strict --all-architectures -R "=$req" "$app"
+          codesign -dr - "$app"
+          mkdir release
+          ln -s /Applications stage/Applications
+          base=release/mac-volume-$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          ditto -ck --keepParent "$app" "$base.zip"
+          hdiutil create -format UDZO -volname mac-volume -srcfolder stage "$base.dmg"
+          "${sign[@]}" "$base.dmg"
+      - name: Verify signed installers
+        run: |
+          cd release
+          codesign --verify --strict -R '=certificate leaf = H"B5A7080245F1506326A1C2E6323612DA91B01575"' *.dmg
+          hdiutil verify *.dmg
+          unzip -tq *.zip
+          shasum -a 256 *.dmg *.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ needs.macos.outputs.name }}
           path: release/
           if-no-files-found: error
           retention-days: 7

@@ -26,7 +26,7 @@ macOS 26 or later on Apple Silicon or Intel. Source builds need Xcode 26 or late
 
 ## Install
 
-After a successful [manual workflow run](https://github.com/manikpruthi/mac-volume/actions/workflows/mac-volume-build.yml), download the universal artifact, extract it, open the DMG and drag mac-volume to Applications. The artifact also includes a ZIP and SHA-256 checksums. Builds are ad-hoc signed and are not notarized.
+After a successful [manual workflow run](https://github.com/manikpruthi/mac-volume/actions/workflows/mac-volume-build.yml), download the universal artifact, extract it, open the DMG and drag mac-volume to Applications. The artifact also includes a ZIP and SHA-256 checksums. Choose the MacVolume universal artifact. The one-day `unsigned` archive is a build intermediate. Owner dispatches on `main` use a separate runner and the branch-restricted `local-signing` environment to self-sign the app and DMG. The app requirement binds its bundle ID to the signing certificate (expires 2046-12-16 21:23:35 UTC). CI appends the run number to the bundle build number. Local builds remain ad-hoc signed. Neither route includes Apple notarization. Keep Gatekeeper enabled. The first switch may require new Accessibility and system audio approvals. Verify permissions after updates.
 
 To build from source on a Mac with Xcode selected, run these commands from the repository root.
 

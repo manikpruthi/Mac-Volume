@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ./build.sh release
-root="$HOME/Library/Caches/MacVolumeBuild"
+root="$HOME/Library/Caches/Mac-VolumeBuild"
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
 stage=$(mktemp -d "$root/stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT

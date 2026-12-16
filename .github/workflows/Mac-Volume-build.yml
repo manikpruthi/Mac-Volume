@@ -26,7 +26,7 @@ jobs:
         run: |
           plutil -replace CFBundleVersion -string "$(plutil -extract CFBundleVersion raw Resources/Info.plist).$GITHUB_RUN_NUMBER" Resources/Info.plist
           ./package.sh
-          app="$HOME/Library/Caches/MacVolumeBuild/Mac-Volume.app"
+          app="$HOME/Library/Caches/Mac-VolumeBuild/Mac-Volume.app"
           for field in CFBundleName CFBundleDisplayName CFBundleExecutable; do
             test "$(plutil -extract "$field" raw "$app/Contents/Info.plist")" = Mac-Volume
           done
@@ -52,7 +52,7 @@ jobs:
     needs: macos
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      github.repository == 'manikpruthi/mac-volume' &&
+      github.repository == 'manikpruthi/Mac-Volume' &&
       github.ref == 'refs/heads/main' &&
       github.event.repository.default_branch == 'main' &&
       github.actor == 'manikpruthi' && github.triggering_actor == 'manikpruthi'

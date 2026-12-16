@@ -4,12 +4,12 @@ import Foundation
 import MacVolumeAudio
 import MacVolumeCore
 
-// macvolume-diag: hardware-facing diagnostics and the objective audio tests.
+// Mac-Volume-diag: hardware-facing diagnostics and the objective audio tests.
 //
-//   macvolume-diag devices
-//   macvolume-diag processes
-//   macvolume-diag engine-test [--device <uid>] [--apps <path>] [--verbose]
-//   macvolume-diag loopback-check [--device <uid>]
+//   Mac-Volume-diag devices
+//   Mac-Volume-diag processes
+//   Mac-Volume-diag engine-test [--device <uid>] [--apps <path>] [--verbose]
+//   Mac-Volume-diag loopback-check [--device <uid>]
 //
 // The engine test needs a *loopback* output device (a virtual device whose input
 // carries what was sent to its output) so the test can measure what actually reaches
@@ -38,7 +38,7 @@ func log(_ message: String) {
 }
 
 func fail(_ message: String) -> Never {
-    FileHandle.standardError.write(Data("macvolume-diag: \(message)\n".utf8))
+    FileHandle.standardError.write(Data("Mac-Volume-diag: \(message)\n".utf8))
     exit(2)
 }
 
@@ -690,7 +690,7 @@ case "app-test":
     exit(ok ? 0 : 1)
 case "measure":
     guard CommandLine.arguments.count > 2, let pid = pid_t(CommandLine.arguments[2]) else {
-        fail("usage: macvolume-diag measure <pid> [--seconds N] [--label text]")
+        fail("usage: Mac-Volume-diag measure <pid> [--seconds N] [--label text]")
     }
     ResourceProbe.report(pid: pid,
                          seconds: Double(argument("--seconds") ?? "5") ?? 5,
@@ -705,7 +705,7 @@ case "engine-test":
     EngineTest(device: device).run(appsDirectory: apps)
 default:
     print("""
-    usage: macvolume-diag <command> [options]
+    usage: Mac-Volume-diag <command> [options]
       devices                                   list output devices and how Mac-Volume classifies them
       processes                                 list processes that are producing audio
       loopback-check [--device <uid>]           can this device's input measure its own output?

@@ -26,12 +26,12 @@ macOS 26 or later on Apple Silicon or Intel. Source builds need Xcode 26 or late
 
 ## Install
 
-After a successful [manual workflow run](https://github.com/manikpruthi/mac-volume/actions/workflows/mac-volume-build.yml), download the universal artifact, extract it, open the DMG and drag Mac-Volume to Applications. The artifact also includes a ZIP and SHA-256 checksums. Choose the Mac-Volume universal artifact. The one-day `unsigned` archive is a build intermediate. Owner dispatches on `main` use a separate runner and the branch-restricted `local-signing` environment to self-sign the app and DMG. The app requirement binds its bundle ID to the signing certificate (expires 2046-12-16 21:23:35 UTC). CI appends the run number to the bundle build number. Local builds remain ad-hoc signed. Neither route includes Apple notarization. Keep Gatekeeper enabled. The first switch may require new Accessibility and system audio approvals. Verify permissions after updates.
+After a successful [manual workflow run](https://github.com/manikpruthi/Mac-Volume/actions/workflows/Mac-Volume-build.yml), download the universal artifact, extract it, open the DMG and drag Mac-Volume to Applications. The artifact also includes a ZIP and SHA-256 checksums. Choose the Mac-Volume universal artifact. The one-day `unsigned` archive is a build intermediate. Owner dispatches on `main` use a separate runner and the branch-restricted `local-signing` environment to self-sign the app and DMG. The app requirement binds its bundle ID to the signing certificate (expires 2046-12-16 21:23:35 UTC). CI appends the run number to the bundle build number. Local builds remain ad-hoc signed. Neither route includes Apple notarization. Keep Gatekeeper enabled. The first switch may require new Accessibility and system audio approvals. Verify permissions after updates.
 
 To build from source on a Mac with Xcode selected, run these commands from the repository root.
 
 ```sh
-./build.sh                    # Debug app in ~/Library/Caches/MacVolumeBuild/
+./build.sh                    # Debug app in ~/Library/Caches/Mac-VolumeBuild/
 ./package.sh                  # Universal release, DMG and ZIP in release/
 open release/*.dmg
 ```
@@ -81,13 +81,13 @@ These are local observations from instrumented release builds, one original run 
 
 The 0.2.1 follow-up measured 11.09 MiB idle, 14.19 MiB open and 13.77 MiB after closing using the same three-run method with capture access off. The open panel now displays the permission action in this state. These figures do not measure active mixing.
 
-To sample a running copy, use `swift run macvolume-diag measure "$(pgrep -x Mac-Volume)" --seconds 15` with one instance running.
+To sample a running copy, use `swift run Mac-Volume-diag measure "$(pgrep -x Mac-Volume)" --seconds 15` with one instance running.
 
 ## Tests and builds
 
 Run **Actions → Mac-Volume universal build → Run workflow** for future changes. Pushes and pull requests do not trigger it. The macOS runner executes `swift test`, packages both architectures, checks both executable slices before signing and verifies the signed installers, and retains artifacts for seven days. Tests include synthetic audio buffers and require no recording grants. The Intel slice is cross-compiled.
 
-Hardware checks are separate. Build tone sources with `Scripts/make-test-apps.sh` before using `swift run macvolume-diag app-test` on a test device. This plays tones. The optional `--switch` flag changes the default output during testing. The `engine-test` command needs a loopback device. Logs are in `~/Library/Logs/Mac-Volume/`.
+Hardware checks are separate. Build tone sources with `Scripts/make-test-apps.sh` before using `swift run Mac-Volume-diag app-test` on a test device. This plays tones. The optional `--switch` flag changes the default output during testing. The `engine-test` command needs a loopback device. Logs are in `~/Library/Logs/Mac-Volume/`.
 
 ## Limitations
 
@@ -100,11 +100,11 @@ Hardware checks are separate. Build tone sources with `Scripts/make-test-apps.sh
 
 ```text
 Sources/
-  MacVolume/         AppKit menu bar, mixer and indicator
+  Mac-Volume/        AppKit menu bar, mixer and indicator
   MacVolumeCore/     Gain, identity, routing and persistence
   MacVolumeAudio/    Device monitoring, process taps and rendering
   MacVolumeControl/  Controller and audio graph lifecycle
-  MacVolumeDiag/     Diagnostic CLI
+  Mac-Volume-diag/   Diagnostic CLI
   TonePlayer/        Test audio source
 Tests/               Swift Testing suites
 Resources/           Bundle metadata

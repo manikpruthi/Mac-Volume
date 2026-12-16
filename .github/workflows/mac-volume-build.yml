@@ -1,0 +1,42 @@
+name: Mac Volume universal build
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: Test, build and package for Apple Silicon and Intel
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Check toolchain and run tests
+        run: |
+          xcodebuild -version
+          swiftc --version
+          swift test
+      - name: Build release and verify installers
+        id: package
+        run: |
+          ./package.sh
+          app="$HOME/Library/Caches/MacVolumeBuild/mac-volume.app"
+          archs=$(lipo -archs "$app/Contents/MacOS/mac-volume")
+          [[ "$archs" == "arm64 x86_64" || "$archs" == "x86_64 arm64" ]]
+          codesign --verify --strict "$app"
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+          cd release
+          hdiutil verify "mac-volume-$version.dmg"
+          unzip -tq "mac-volume-$version.zip"
+          shasum -a 256 *.dmg *.zip > SHA256SUMS.txt
+          echo "name=MacVolume-$version-universal" >> "$GITHUB_OUTPUT"
+      - name: Upload installers and checksums
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

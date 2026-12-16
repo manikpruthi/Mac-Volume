@@ -1,0 +1,9 @@
+.build/
+.swiftpm/
+build/
+release/
+.DS_Store
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.cursorrules

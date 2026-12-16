@@ -4,7 +4,7 @@ import Foundation
 /// Whether this process may capture other apps' audio.
 ///
 /// Without the permission a Core Audio process tap is still created and its callback
-/// still runs, but it delivers pure digital silence. Because mac-volume's taps mute the
+/// still runs, but it delivers pure digital silence. Because Mac-Volume's taps mute the
 /// original stream, building a graph without the permission would mean silence for the
 /// user, so the permission is checked before anything is built.
 public enum CapturePermission {

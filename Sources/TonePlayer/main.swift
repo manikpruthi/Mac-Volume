@@ -5,7 +5,7 @@ import Foundation
 // vd-tone: a deterministic signal source for the automated audio tests.
 //
 // It plays a sine wave to a chosen output device at a known amplitude so the tests can
-// measure what actually reaches the device. It is a test tool, not part of mac-volume.
+// measure what actually reaches the device. It is a test tool, not part of Mac-Volume.
 
 struct ToneState {
     var amplitude: Double

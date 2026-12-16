@@ -189,7 +189,7 @@ final class PopoverContentController: NSViewController {
             canvas.addSubview(button)
         }
         access.title = "Enable volume keys…"
-        access.toolTip = "Allow mac-volume in System Settings → Accessibility"
+        access.toolTip = "Allow Mac-Volume in System Settings → Accessibility"
         access.action = #selector(requestPermission)
         audio.action = #selector(audioAction)
         divider.boxType = .separator
@@ -309,7 +309,7 @@ final class PopoverContentController: NSViewController {
         login.target = self
         login.state = LoginItem.isEnabled ? .on : .off
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit mac-volume", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+        menu.addItem(withTitle: "Quit Mac-Volume", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
         menu.popUp(positioning: nil, at: .zero, in: sender)
     }
 
@@ -349,7 +349,7 @@ enum LoginItem {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            NSLog("mac-volume: could not change the login item: \(error.localizedDescription)")
+            NSLog("Mac-Volume: could not change the login item: \(error.localizedDescription)")
         }
     }
 }

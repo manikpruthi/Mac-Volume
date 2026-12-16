@@ -706,7 +706,7 @@ case "engine-test":
 default:
     print("""
     usage: macvolume-diag <command> [options]
-      devices                                   list output devices and how mac-volume classifies them
+      devices                                   list output devices and how Mac-Volume classifies them
       processes                                 list processes that are producing audio
       loopback-check [--device <uid>]           can this device's input measure its own output?
       tap-layout [--device <uid>]               show which input stream a tap lands on

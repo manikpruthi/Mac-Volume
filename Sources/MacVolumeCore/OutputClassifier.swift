@@ -26,7 +26,7 @@ public struct OutputCapabilities: Sendable, Equatable {
 public enum OutputClassifier {
     /// A device is "native" only when its volume can actually be written. Read-only
     /// volume properties (some HDMI sinks report them) do not count: the system
-    /// slider is greyed out for those, so mac-volume must attenuate in software.
+    /// slider is greyed out for those, so Mac-Volume must attenuate in software.
     public static func mode(for capabilities: OutputCapabilities) -> OutputMode {
         capabilities.hasWritableVolume ? .native : .software
     }

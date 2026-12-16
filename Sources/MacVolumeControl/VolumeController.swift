@@ -320,7 +320,7 @@ public final class VolumeController {
     }
 
     private var keyRefusalMessage: String {
-        audioPermissionMissing ? "mac-volume needs audio access" : "mac-volume cannot process audio"
+        audioPermissionMissing ? "Mac-Volume needs audio access" : "Mac-Volume cannot process audio"
     }
 
     /// Without audio access a tap delivers pure silence, and the taps mute the original
@@ -328,7 +328,7 @@ public final class VolumeController {
     private func setAudioPermissionMissing() {
         guard !audioPermissionMissing else { return }
         audioPermissionMissing = true
-        audioFailure = "mac-volume needs access to system audio. In System Settings › Privacy & Security › Screen & System Audio Recording, turn mac-volume on."
+        audioFailure = "Mac-Volume needs access to system audio. In System Settings › Privacy & Security › Screen & System Audio Recording, turn Mac-Volume on."
         Diagnostics.log("capture permission missing; no graph is built")
         engine.stop()
         notifyChange()
@@ -495,7 +495,7 @@ public final class VolumeController {
         captureCheckFinished = true
         engine.stop()
         audioPermissionMissing = false
-        audioFailure = "mac-volume could not capture the audio that is playing, so it stopped and left your audio alone. This can happen with protected streams; if it keeps happening, check Screen & System Audio Recording."
+        audioFailure = "Mac-Volume could not capture the audio that is playing, so it stopped and left your audio alone. This can happen with protected streams; if it keeps happening, check Screen & System Audio Recording."
         Diagnostics.log("capture check: silent tap over \(stats.callbacks) callbacks; graph stopped")
         notifyChange()
     }

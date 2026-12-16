@@ -34,7 +34,7 @@ final class StatusItemController: NSObject, NSWindowDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.target = self
         item.button?.action = #selector(toggle(_:))
-        item.button?.setAccessibilityLabel("mac-volume")
+        item.button?.setAccessibilityLabel("Mac-Volume")
         statusItem = item
         refresh()
     }
@@ -51,8 +51,8 @@ final class StatusItemController: NSObject, NSWindowDelegate {
         let symbol = blocked ? "speaker.badge.exclamationmark.fill" : speaker(volume.gain, muted: volume.muted)
         guard symbol != lastSymbol else { return }
         lastSymbol = symbol
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "mac-volume")
-            ?? NSImage(systemSymbolName: "speaker.fill", accessibilityDescription: "mac-volume")
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Mac-Volume")
+            ?? NSImage(systemSymbolName: "speaker.fill", accessibilityDescription: "Mac-Volume")
         image?.isTemplate = true
         button.image = image
     }

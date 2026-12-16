@@ -1,4 +1,4 @@
-name: Mac Volume universal build
+name: Mac-Volume universal build
 on: workflow_dispatch
 
 permissions:
@@ -26,17 +26,20 @@ jobs:
         run: |
           plutil -replace CFBundleVersion -string "$(plutil -extract CFBundleVersion raw Resources/Info.plist).$GITHUB_RUN_NUMBER" Resources/Info.plist
           ./package.sh
-          app="$HOME/Library/Caches/MacVolumeBuild/mac-volume.app"
-          archs=$(lipo -archs "$app/Contents/MacOS/mac-volume")
+          app="$HOME/Library/Caches/MacVolumeBuild/Mac-Volume.app"
+          for field in CFBundleName CFBundleDisplayName CFBundleExecutable; do
+            test "$(plutil -extract "$field" raw "$app/Contents/Info.plist")" = Mac-Volume
+          done
+          archs=$(lipo -archs "$app/Contents/MacOS/Mac-Volume")
           [[ "$archs" == "arm64 x86_64" || "$archs" == "x86_64 arm64" ]]
           codesign --verify --strict "$app"
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
           cd release
-          hdiutil verify "mac-volume-$version.dmg"
-          unzip -tq "mac-volume-$version.zip"
+          hdiutil verify "Mac-Volume-$version.dmg"
+          unzip -tq "Mac-Volume-$version.zip"
           shasum -a 256 *.dmg *.zip > SHA256SUMS.txt
-          echo "name=MacVolume-$version-universal" >> "$GITHUB_OUTPUT"
-          cp "mac-volume-$version.zip" "$RUNNER_TEMP/app.zip"
+          echo "name=Mac-Volume-$version-universal" >> "$GITHUB_OUTPUT"
+          cp "Mac-Volume-$version.zip" "$RUNNER_TEMP/app.zip"
           echo "digest=$(shasum -a 256 "$RUNNER_TEMP/app.zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -68,12 +71,12 @@ jobs:
           set -euo pipefail
           test "$(shasum -a 256 incoming/app.zip | cut -d' ' -f1)" = "$EXPECTED"
           ditto -xk incoming/app.zip stage
-          app=stage/mac-volume.app
+          app=stage/Mac-Volume.app
           test -z "$(find stage -type l -print -quit)"
-          test "$(ls -A stage)" = mac-volume.app
-          test "$(ls -A "$app/Contents/MacOS")" = mac-volume
+          test "$(ls -A stage)" = Mac-Volume.app
+          test "$(ls -A "$app/Contents/MacOS")" = Mac-Volume
           test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.macvolume.app
-          archs=$(lipo -archs "$app/Contents/MacOS/mac-volume")
+          archs=$(lipo -archs "$app/Contents/MacOS/Mac-Volume")
           [[ "$archs" == "arm64 x86_64" || "$archs" == "x86_64 arm64" ]]
           codesign --verify --strict --all-architectures "$app"
           codesign -dv "$app" 2>&1 | grep -qx 'Signature=adhoc'
@@ -100,7 +103,7 @@ jobs:
           sha=B5A7080245F1506326A1C2E6323612DA91B01575
           security find-identity -p codesigning "$kc" | grep -F "$sha"
           security find-certificate -p "$kc" | openssl x509 -outform DER | shasum -a 256 | grep '^5f1e7b06c8837493ee66437c5dcba0b5daa6290f027fa93e85825b75fdd72f95 '
-          app=stage/mac-volume.app
+          app=stage/Mac-Volume.app
           req="identifier \"com.macvolume.app\" and certificate leaf = H\"$sha\""
           sign=(codesign --force --timestamp=none --keychain "$kc" --sign "$sha")
           "${sign[@]}" --preserve-metadata=entitlements -r "=designated => $req" "$app"
@@ -108,9 +111,9 @@ jobs:
           codesign -dr - "$app"
           mkdir release
           ln -s /Applications stage/Applications
-          base=release/mac-volume-$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          base=release/Mac-Volume-$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
           ditto -ck --keepParent "$app" "$base.zip"
-          hdiutil create -format UDZO -volname mac-volume -srcfolder stage "$base.dmg"
+          hdiutil create -format UDZO -volname Mac-Volume -srcfolder stage "$base.dmg"
           "${sign[@]}" "$base.dmg"
       - name: Verify signed installers
         run: |

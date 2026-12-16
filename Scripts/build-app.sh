@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ./build.sh "${1:-release}"
-sourceApp="$HOME/Library/Caches/MacVolumeBuild/mac-volume.app"
-target="${MAC_VOLUME_INSTALL_DIR:-/Applications}/mac-volume.app"
+sourceApp="$HOME/Library/Caches/MacVolumeBuild/Mac-Volume.app"
+target="${MAC_VOLUME_INSTALL_DIR:-/Applications}/Mac-Volume.app"
 if [[ -e "$target" ]]; then
     [[ "$target" != "$sourceApp" && ! -L "$target" ]] || exit 1
     [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$target/Contents/Info.plist")" == com.macvolume.app ]] || exit 1

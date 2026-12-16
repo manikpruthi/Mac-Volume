@@ -119,7 +119,7 @@ public final class AudioEngine {
                 excluded.append(contentsOf: spec.processObjectIDs.map { NSNumber(value: $0) })
             }
             let master = CATapDescription(__excludingProcesses: excluded, andDeviceUID: config.deviceUID, withStream: 0)
-            master.name = "mac-volume master"
+            master.name = "Mac-Volume master"
             master.muteBehavior = .muted
             master.isPrivate = true
             descriptions.append(master)
@@ -130,7 +130,7 @@ public final class AudioEngine {
             guard !spec.processObjectIDs.isEmpty else { continue }
             let tap = CATapDescription(__processes: spec.processObjectIDs.map { NSNumber(value: $0) },
                                        andDeviceUID: config.deviceUID, withStream: 0)
-            tap.name = "mac-volume \(spec.key)"
+            tap.name = "Mac-Volume \(spec.key)"
             tap.muteBehavior = .muted
             tap.isPrivate = true
             descriptions.append(tap)
@@ -169,7 +169,7 @@ public final class AudioEngine {
         streamKeys = prepared.keys
 
         let aggregateDescription: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "mac-volume",
+            kAudioAggregateDeviceNameKey: "Mac-Volume",
             kAudioAggregateDeviceUIDKey: UUID().uuidString,
             kAudioAggregateDeviceMainSubDeviceKey: config.deviceUID,
             kAudioAggregateDeviceIsPrivateKey: true,

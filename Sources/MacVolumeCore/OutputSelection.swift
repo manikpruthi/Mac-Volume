@@ -1,6 +1,6 @@
 import Foundation
 
-/// One output device as mac-volume sees it.
+/// One output device as Mac-Volume sees it.
 public struct OutputDescriptor: Sendable, Equatable {
     public let uid: String
     public let name: String
@@ -15,7 +15,7 @@ public struct OutputDescriptor: Sendable, Equatable {
     public var mode: OutputMode { OutputClassifier.mode(for: capabilities) }
 }
 
-/// Everything mac-volume needs to know about the currently selected output.
+/// Everything Mac-Volume needs to know about the currently selected output.
 /// Pure, so output switching can be unit tested without touching Core Audio.
 public struct OutputSession: Sendable, Equatable {
     public let device: OutputDescriptor

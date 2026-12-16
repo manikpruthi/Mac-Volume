@@ -2,7 +2,7 @@ import Foundation
 
 /// Gain arithmetic shared by the engine, the UI and the tests.
 ///
-/// Every gain in mac-volume is an attenuation factor in `0...1`. There is no boost:
+/// Every gain in Mac-Volume is an attenuation factor in `0...1`. There is no boost:
 /// 1.0 means "leave the samples alone", 0 means silence.
 public enum Gain {
     /// macOS moves the system volume in sixteenths when a volume key is pressed.

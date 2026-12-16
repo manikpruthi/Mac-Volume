@@ -7,8 +7,8 @@ version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resourc
 stage=$(mktemp -d "$root/stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 mkdir -p release
-ditto "$root/mac-volume.app" "$stage/mac-volume.app"
+ditto "$root/Mac-Volume.app" "$stage/Mac-Volume.app"
 ln -s /Applications "$stage/Applications"
-base="release/mac-volume-$version"
-hdiutil create -ov -format UDZO -volname mac-volume -srcfolder "$stage" "$base.dmg"
-ditto -c -k --keepParent "$stage/mac-volume.app" "$base.zip"
+base="release/Mac-Volume-$version"
+hdiutil create -ov -format UDZO -volname Mac-Volume -srcfolder "$stage" "$base.dmg"
+ditto -c -k --keepParent "$stage/Mac-Volume.app" "$base.zip"

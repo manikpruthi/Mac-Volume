@@ -6,7 +6,7 @@ import MacVolumeCore
 /// Active Core Graphics event tap on NSSystemDefined (subtype 8) media keys.
 ///
 /// The tap is only installed while a fixed-volume output is selected: on native
-/// outputs macOS already handles the knob and mac-volume must not be in the way.
+/// outputs macOS already handles the knob and Mac-Volume must not be in the way.
 /// Returning `nil` from the callback swallows the event, which is how a software
 /// volume step replaces the system one instead of doubling it.
 ///

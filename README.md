@@ -1,4 +1,4 @@
-# mac-volume
+# Mac-Volume
 
 Control individual apps and adjust fixed-volume displays from the Mac menu bar.
 
@@ -26,7 +26,7 @@ macOS 26 or later on Apple Silicon or Intel. Source builds need Xcode 26 or late
 
 ## Install
 
-After a successful [manual workflow run](https://github.com/manikpruthi/mac-volume/actions/workflows/mac-volume-build.yml), download the universal artifact, extract it, open the DMG and drag mac-volume to Applications. The artifact also includes a ZIP and SHA-256 checksums. Choose the MacVolume universal artifact. The one-day `unsigned` archive is a build intermediate. Owner dispatches on `main` use a separate runner and the branch-restricted `local-signing` environment to self-sign the app and DMG. The app requirement binds its bundle ID to the signing certificate (expires 2046-12-16 21:23:35 UTC). CI appends the run number to the bundle build number. Local builds remain ad-hoc signed. Neither route includes Apple notarization. Keep Gatekeeper enabled. The first switch may require new Accessibility and system audio approvals. Verify permissions after updates.
+After a successful [manual workflow run](https://github.com/manikpruthi/mac-volume/actions/workflows/mac-volume-build.yml), download the universal artifact, extract it, open the DMG and drag Mac-Volume to Applications. The artifact also includes a ZIP and SHA-256 checksums. Choose the Mac-Volume universal artifact. The one-day `unsigned` archive is a build intermediate. Owner dispatches on `main` use a separate runner and the branch-restricted `local-signing` environment to self-sign the app and DMG. The app requirement binds its bundle ID to the signing certificate (expires 2046-12-16 21:23:35 UTC). CI appends the run number to the bundle build number. Local builds remain ad-hoc signed. Neither route includes Apple notarization. Keep Gatekeeper enabled. The first switch may require new Accessibility and system audio approvals. Verify permissions after updates.
 
 To build from source on a Mac with Xcode selected, run these commands from the repository root.
 
@@ -36,18 +36,18 @@ To build from source on a Mac with Xcode selected, run these commands from the r
 open release/*.dmg
 ```
 
-Quit any previous instance before replacing it. Open the installed app from Applications and look for the speaker icon in the menu bar.
+Quit any previous instance before replacing it. Version 0.2.3 uses the name `Mac-Volume.app` and retains the same bundle identifier and signing requirement. Keep only one installed copy. Open the installed app from Applications and look for the speaker icon in the menu bar.
 
 ## Permissions
 
-In System Settings → Privacy & Security, allow mac-volume under **Accessibility** for volume keys on fixed-volume outputs. Allow **Screen & System Audio Recording** for software attenuation and per-app mixing. Use the mixer buttons to open the relevant settings. macOS may ask again after a rebuild or require a relaunch.
+In System Settings → Privacy & Security, allow Mac-Volume under **Accessibility** for volume keys on fixed-volume outputs. Allow **Screen & System Audio Recording** for software attenuation and per-app mixing. Use the mixer buttons to open the relevant settings. macOS may ask again after a rebuild or require a relaunch.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/permission-dark.png">
   <img src="docs/screenshots/permission-light.png" width="356" alt="Fixed output awaiting system audio access with a button to open the recording settings">
 </picture>
 
-On a fixed-volume output, the mixer checks access even at 100%. If capture is unavailable, one Settings button replaces the software controls. Reopen the mixer after granting access to refresh permissions. The app also checks when changing outputs and before software adjustments. System audio access is checked on demand. Starting in 0.2.2, an active volume-key tap checks Accessibility before handling or re-enabling events and every 250 ms while idle. Losing access removes the tap and stops the timer. Reopen the mixer after restoring access. If input becomes unresponsive, use Spotlight to open Terminal and run `pkill -x mac-volume`. A denied adjustment leaves saved levels alone and cannot trigger a successful volume indicator.
+On a fixed-volume output, the mixer checks access even at 100%. If capture is unavailable, one Settings button replaces the software controls. Reopen the mixer after granting access to refresh permissions. The app also checks when changing outputs and before software adjustments. System audio access is checked on demand. Starting in 0.2.2, an active volume-key tap checks Accessibility before handling or re-enabling events and every 250 ms while idle. Losing access removes the tap and stops the timer. Reopen the mixer after restoring access. If input becomes unresponsive, use Spotlight to open Terminal and run `pkill -x Mac-Volume`. A denied adjustment leaves saved levels alone and cannot trigger a successful volume indicator.
 
 The engine processes audio in memory. It does not save or transmit the samples. Without capture access, the app leaves system playback untouched and cannot apply software volume. Native device volume remains available.
 
@@ -81,13 +81,13 @@ These are local observations from instrumented release builds, one original run 
 
 The 0.2.1 follow-up measured 11.09 MiB idle, 14.19 MiB open and 13.77 MiB after closing using the same three-run method with capture access off. The open panel now displays the permission action in this state. These figures do not measure active mixing.
 
-To sample a running copy, use `swift run macvolume-diag measure "$(pgrep -x mac-volume)" --seconds 15` with one instance running.
+To sample a running copy, use `swift run macvolume-diag measure "$(pgrep -x Mac-Volume)" --seconds 15` with one instance running.
 
 ## Tests and builds
 
-Run **Actions → Mac Volume universal build → Run workflow** for future changes. Pushes and pull requests do not trigger it. The macOS runner executes `swift test`, packages both architectures, checks both executable slices before signing and verifies the signed installers, and retains artifacts for seven days. Tests include synthetic audio buffers and require no recording grants. The Intel slice is cross-compiled.
+Run **Actions → Mac-Volume universal build → Run workflow** for future changes. Pushes and pull requests do not trigger it. The macOS runner executes `swift test`, packages both architectures, checks both executable slices before signing and verifies the signed installers, and retains artifacts for seven days. Tests include synthetic audio buffers and require no recording grants. The Intel slice is cross-compiled.
 
-Hardware checks are separate. Build tone sources with `Scripts/make-test-apps.sh` before using `swift run macvolume-diag app-test` on a test device. This plays tones. The optional `--switch` flag changes the default output during testing. The `engine-test` command needs a loopback device. Logs are in `~/Library/Logs/mac-volume/`.
+Hardware checks are separate. Build tone sources with `Scripts/make-test-apps.sh` before using `swift run macvolume-diag app-test` on a test device. This plays tones. The optional `--switch` flag changes the default output during testing. The `engine-test` command needs a loopback device. Logs are in `~/Library/Logs/Mac-Volume/`.
 
 ## Limitations
 

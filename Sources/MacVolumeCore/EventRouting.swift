@@ -10,7 +10,7 @@ public enum MediaKey: Int, Sendable, CaseIterable {
 public enum OutputMode: String, Sendable, Equatable {
     /// The device exposes a writable volume control; macOS can do the attenuation.
     case native
-    /// Fixed-volume output (HDMI through a hub, most virtual devices): mac-volume attenuates in software.
+    /// Fixed-volume output (HDMI through a hub, most virtual devices): Mac-Volume attenuates in software.
     case software
 }
 
@@ -27,14 +27,14 @@ public struct KeyRouteContext: Sendable, Equatable {
 public enum KeyDecision: Sendable, Equatable {
     /// Let macOS handle the key exactly once.
     case passThrough
-    /// Swallow the key; mac-volume applies its own step.
+    /// Swallow the key; Mac-Volume applies its own step.
     case consume
 }
 
 public enum KeyRouting {
     /// Decides whether a media key event is consumed. Volume keys are consumed on a
     /// fixed-volume output, where macOS can do nothing with them except show a
-    /// greyed-out HUD; mac-volume then applies its own step, or says why it cannot.
+    /// greyed-out HUD; Mac-Volume then applies its own step, or says why it cannot.
     /// Every other key (play/pause, brightness, ...) always passes through.
     public static func decide(key: MediaKey?, context: KeyRouteContext) -> KeyDecision {
         guard let key, key == .soundUp || key == .soundDown || key == .mute else { return .passThrough }

@@ -7,7 +7,7 @@ public enum Diagnostics {
     private static let limit = 256 * 1024
     private static let url: URL = {
         let directory = URL(fileURLWithPath: NSHomeDirectory())
-            .appendingPathComponent("Library/Logs/mac-volume")
+            .appendingPathComponent("Library/Logs/Mac-Volume")
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory.appendingPathComponent("app.log")
     }()

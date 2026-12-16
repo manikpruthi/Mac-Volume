@@ -5,7 +5,7 @@ import MacVolumeCore
 
 /// Records what macOS receives from the volume knob.
 ///
-/// This has to run inside mac-volume itself: a media key tap is only delivered to a
+/// This has to run inside Mac-Volume itself: a media key tap is only delivered to a
 /// process that is trusted for Accessibility, and the app is the identity the user
 /// grants that permission to.
 enum KeyDiagnostic {
@@ -17,7 +17,7 @@ enum KeyDiagnostic {
 
     @MainActor
     static func run(seconds: Double, logPath: String?) {
-        let path = logPath ?? (NSHomeDirectory() as NSString).appendingPathComponent("Library/Logs/mac-volume/keys.log")
+        let path = logPath ?? (NSHomeDirectory() as NSString).appendingPathComponent("Library/Logs/Mac-Volume/keys.log")
         let url = URL(fileURLWithPath: path)
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: path, contents: nil)
@@ -49,11 +49,11 @@ enum KeyDiagnostic {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.accessory)
 
-        log("mac-volume key diagnostic, \(Int(seconds))s, log: \(path)")
+        log("Mac-Volume key diagnostic, \(Int(seconds))s, log: \(path)")
         for (label, tap) in taps {
             let active = tap.start(listenOnly: true, location: label == "HID" ? .hid : .session)
             log(active ? "\(label) tap active (listen only, nothing is swallowed)"
-                       : "\(label) tap DISABLED: grant Accessibility to mac-volume in System Settings › Privacy & Security")
+                       : "\(label) tap DISABLED: grant Accessibility to Mac-Volume in System Settings › Privacy & Security")
         }
         log("READY — turn the AULA F75 knob: up, down, fast, then press it")
 
